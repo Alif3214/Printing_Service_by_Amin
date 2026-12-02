@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f2f2f7">
+<title>Printing Service by Amin</title>
+<script>
+/* Error Detection: Display a red error message at the top of the screen when something goes wrong. */
+addEventListener("error",function(e){
+ var t=e.target,m;
+ if(t&&t!==window&&t.tagName){ if(t.dataset&&t.dataset.opt)return; if(t.tagName==="SCRIPT"||t.tagName==="IMG"){m="Could not load file: "+String(t.src).split("/").pop()+". Make sure it is in the same folder as index.html."} else return }
+ else m="Script error: "+(e.message||"unknown")+(e.lineno?" (line "+e.lineno+")":"");
+ var b=document.getElementById("fatal");
+ if(!b){b=document.createElement("div");b.id="fatal";b.setAttribute("role","alert");b.style.cssText="position:fixed;z-index:9999;left:0;right:0;top:0;padding:12px 16px;background:#b91c1c;color:#fff;font:14px/1.4 system-ui,sans-serif";(document.body||document.documentElement).appendChild(b)}
+ b.textContent=m+"  Press F12 > Console and send a screenshot to Claude if this keeps happening."
+},true);
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="supabase.js"></script>
+<script src="qrcode.js"></script>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="pro.css">
+<meta name="description" content="Upload your PDF, choose your print settings, pay by QR and track your order. Printing Service by Amin.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Print by Amin">
+<meta property="og:title" content="Printing Service by Amin">
+<meta property="og:description" content="Submit your PDF online. We print, you pick up.">
+
+</head>
+<body>
+<div class="topbar" id="tb">Submit Files</div>
+
+<div class="desk"><div class="win">
+
+<aside class="side">
+ <div class="lights" aria-hidden="true"><i></i><i></i><i></i></div>
+ <div class="brand"><div class="appicon"><svg viewBox="0 0 64 64"><rect x="19" y="7" width="26" height="18" rx="3" fill="#fff" stroke="#0b1b3f" stroke-width="2.5"/><rect x="7" y="22" width="50" height="26" rx="9" fill="#0b1b3f"/><rect x="17" y="37" width="30" height="20" rx="3" fill="#fff" stroke="#0b1b3f" stroke-width="2.5"/><circle cx="47" cy="30" r="2.6" fill="#fbbf24"/><path d="M23 44h18M23 50h11" stroke="#0b1b3f" stroke-width="2.5" stroke-linecap="round"/></svg></div><div><b>Printing Service</b><span class="by">by Amin</span></div></div>
+ <nav class="nav glass" id="nav">
+  <button id="tS" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5"/><path d="M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></svg>Submit</button>
+  <button id="tP"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h8.5L21 12.5 12.5 21 3 11.5z"/><circle cx="7.5" cy="7.5" r="1.3" fill="currentColor"/></svg>Pricing</button>
+  <button id="tC"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Status</button>
+  <button id="tB"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg>Payment</button>
+ </nav>
+ <div class="sfoot"><a class="btn" href="https://wa.me/60187771477" target="_blank" rel="noopener">WhatsApp Amin</a><a class="adm" href="#admin">Admin</a></div>
+</aside>
+
+<div class="main">
+ <div class="toolbar" id="wt">Submit Files</div>
+ <div class="pane" id="pane">
+
+<!-- ===== SUBMIT ===== -->
+<section id="vS">
+ <div class="mhero"><div class="appicon"><svg viewBox="0 0 64 64"><rect x="19" y="7" width="26" height="18" rx="3" fill="#fff" stroke="#0b1b3f" stroke-width="2.5"/><rect x="7" y="22" width="50" height="26" rx="9" fill="#0b1b3f"/><rect x="17" y="37" width="30" height="20" rx="3" fill="#fff" stroke="#0b1b3f" stroke-width="2.5"/><circle cx="47" cy="30" r="2.6" fill="#fbbf24"/><path d="M23 44h18M23 50h11" stroke="#0b1b3f" stroke-width="2.5" stroke-linecap="round"/></svg></div><div><b>Printing Service</b><span class="by">by Amin</span></div></div>
+ <div class="ph"><h1>Submit your files</h1><p>Enter your details, choose your PDFs and print settings. We print, you pick up.</p></div>
+ <div class="split">
+  <div>
+   <div class="gh" id="hantar">Your details</div>
+   <div class="grp">
+    <div class="r f"><label for="nm">Name</label><input id="nm" autocomplete="name" maxlength="100" placeholder="Full name"></div>
+    <div class="r f"><label for="ph">WhatsApp</label><input id="ph" inputmode="tel" maxlength="20" placeholder="01x-xxxxxxx"></div>
+    <div class="r f"><textarea id="nt" rows="2" maxlength="500" placeholder="Notes (optional), e.g. please staple"></textarea></div>
+   </div>
+   <div class="gh">PDF files</div>
+   <div class="grp" id="dz"><label class="add"><span class="plus">+</span><span>Add PDF files<small>Tap to choose, or drag files here</small></span><input id="fi" type="file" accept="application/pdf,.pdf" multiple></label></div>
+   <div id="fl"></div>
+  </div>
+  <div class="aside">
+   <div class="card">
+    <div class="sum"><small>Estimated total</small><b id="tt">RM0.00</b></div>
+    <button class="full" id="go" disabled>Submit</button>
+    <div class="gf" style="margin:12px 2px 0">Enter the page count yourself. The final price is confirmed by Amin before printing. <a href="#" id="toP">View price list</a></div>
+   </div>
+   <div id="sm" class="msg hide" role="status"></div>
+  </div>
+ </div>
+</section>
+
+<!-- ===== PRICE LIST ===== -->
+<section id="vP" class="hide">
+ <div class="ph"><h1>Price list</h1><p>Prices per page or per sheet of paper.</p></div>
+ <div class="cols">
+  <div>
+   <div class="gh">Black &amp; white</div>
+   <div class="grp">
+    <div class="r"><span class="ic bw"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg></span><div class="tx"><b>Single-sided</b><small>One side of the paper</small></div><div class="pv">RM0.30<small>/ page</small></div></div>
+    <div class="r"><span class="ic bw"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5c3-1.5 7-1.5 10 1 3-2.5 7-2.5 10-1v14c-3-1.5-7-1.5-10 1-3-2.5-7-2.5-10-1z"/><path d="M12 6v14"/></svg></span><div class="tx"><b>Double-sided</b><small>Front and back</small></div><div class="pv">RM0.60<small>/ sheet</small></div></div>
+   </div>
+  </div>
+  <div>
+   <div class="gh">Colour</div>
+   <div class="grp">
+    <div class="r"><span class="ic col"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg></span><div class="tx"><b>Single-sided</b><small>One side of the paper</small></div><div class="pv">RM0.60<small>/ page</small></div></div>
+    <div class="r"><span class="ic col"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5c3-1.5 7-1.5 10 1 3-2.5 7-2.5 10-1v14c-3-1.5-7-1.5-10 1-3-2.5-7-2.5-10-1z"/><path d="M12 6v14"/></svg></span><div class="tx"><b>Double-sided</b><small>Front and back</small></div><div class="pv">RM1.20<small>/ sheet</small></div></div>
+   </div>
+  </div>
+ </div>
+ <div class="gf">Double-sided is charged per sheet of paper (2 pages) and needs at least 2 pages. If the page count is odd, the last page is printed single-sided at the single-sided price.</div>
+ <div class="gh">How it works</div>
+ <div class="how"><div><b>1</b>Submit PDF</div><div><b>2</b>Pay by QR</div><div><b>3</b>Pick up when ready</div></div>
+ <div class="gh">Good to know</div>
+ <div class="faq">
+  <details><summary>What files can I upload?</summary><p>PDF files only, up to 20 MB each and up to 10 files per order. The page count is detected automatically when you add a file.</p></details>
+  <details><summary>How is double-sided priced?</summary><p>Per sheet of paper (2 pages). It needs at least 2 pages. If the page count is odd, the last page is printed single-sided at the single-sided price.</p></details>
+  <details><summary>How do I pay?</summary><p>After you submit, open the Payment tab and scan the QR with any banking or e-wallet app. Then show your payment receipt as proof.</p></details>
+  <details><summary>How do I know when it is ready?</summary><p>Use the Status tab with your 6-character code. Keep the page open and it updates by itself. You can also turn on notifications there.</p></details>
+  <details><summary>Need to change something after submitting?</summary><p>Send Amin a WhatsApp message with your order code and he will help you.</p></details>
+ </div>
+</section>
+
+<!-- ===== STATUS ===== -->
+<section id="vC" class="hide">
+ <div class="ph"><h1>Track your order</h1><p>Enter the 6-character code you received after submitting.</p></div>
+ <div style="max-width:520px">
+  <div class="gh">Order code</div>
+  <div class="grp"><div class="r f"><label for="ck">Code</label><input id="ck" maxlength="6" placeholder="e.g. RR4DVA" style="text-transform:uppercase;letter-spacing:.2em;font-weight:700"></div></div>
+  <button class="full" id="ckb" style="margin-top:16px">Check</button>
+  <div id="cr" class="msg hide" role="status"></div>
+ </div>
+</section>
+
+<!-- ===== PAYMENT ===== -->
+<section id="vB" class="hide">
+ <div class="ph"><h1>Payment</h1><p>Pay after you submit your order.</p></div>
+ <div class="card" style="margin-top:16px"><div class="pay"><img src="qr.jpg" alt="QR Touch 'n Go Aminuddin Alif bin Nazir"><div>
+  <b>Scan with Touch 'n Go or any banking / e-wallet app.</b>
+  <div class="warn"><span>After paying, <b>please show your payment receipt as proof</b> to Amin (send a screenshot on WhatsApp, or show it at pick-up). Please don't forget!</span></div>
+  <span class="mut">Recipient name: AMINUDDIN ALIF BIN NAZIR</span></div></div></div>
+</section>
+
+<!-- ===== ADMIN ===== -->
+<section id="vA" class="hide"><div id="ad" style="padding-top:16px"></div></section>
+
+<div class="mfoot mo"><p>Let's get it printed! · WhatsApp <a href="https://wa.me/60187771477" target="_blank" rel="noopener">018-7771477</a></p><p><a class="adm" href="#admin">Admin</a></p></div>
+ </div>
+</div>
+</div></div>
+<script src="app.js"></script>
+<script src="pro.js"></script>
+<script>
+/* Verification: Ensure that style.css and app.js are fully loaded (not partially loaded). */
+(function(){
+ function warn(m){var b=document.getElementById("fatal");if(!b){b=document.createElement("div");b.id="fatal";b.setAttribute("role","alert");b.style.cssText="position:fixed;z-index:9999;left:0;right:0;top:0;padding:12px 16px;background:#b91c1c;color:#fff;font:14px/1.4 system-ui,sans-serif";document.body.appendChild(b)}b.textContent=m}
+ if(!window.__appReady)warn("app.js is missing or incomplete. Re-download app.js, put it in the same folder as index.html, then press Ctrl+Shift+R.");
+ else if(getComputedStyle(document.documentElement).getPropertyValue("--css-ok").trim()!=="1")warn("style.css is missing or incomplete. Re-download style.css, put it in the same folder as index.html, then press Ctrl+Shift+R.");
+})();
+</script>
+</body>
+</html>
