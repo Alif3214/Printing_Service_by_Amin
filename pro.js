@@ -9,19 +9,46 @@ const flash=t=>{toast(t);clearTimeout(flash.t);flash.t=setTimeout(()=>{const e=$
 const buzz=()=>{try{beep();navigator.vibrate&&navigator.vibrate([120,60,120])}catch(e){}};
 const html=(s,cls)=>{const d=el("div",{cls:cls||""});d.innerHTML=s;return d};
 
-/* ---------- Favicon + home-screen icon ---------- */
-(function(){
- const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="15" fill="#fbbf24"/><g transform="translate(9 9) scale(.72)"><rect x="19" y="7" width="26" height="18" rx="3" fill="#fff" stroke="#0b1b3f" stroke-width="2.5"/><rect x="7" y="22" width="50" height="26" rx="9" fill="#0b1b3f"/><rect x="17" y="37" width="30" height="20" rx="3" fill="#fff" stroke="#0b1b3f" stroke-width="2.5"/><circle cx="47" cy="30" r="2.6" fill="#fbbf24"/><path d="M23 44h18M23 50h11" stroke="#0b1b3f" stroke-width="2.5" stroke-linecap="round"/></g></svg>';
+/* ---------- Theme colours, favicon + home-screen icon ---------- */
+const cssv=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+function favicon(){
+ const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="'+cssv("--g1")+'"/><stop offset="1" stop-color="'+cssv("--g3")+'"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="url(#g)"/><g transform="translate(9 9) scale(.72)"><rect x="19" y="7" width="26" height="18" rx="3" fill="#fff" stroke="#0b1b3f" stroke-width="2.5"/><rect x="7" y="22" width="50" height="26" rx="9" fill="#0b1b3f"/><rect x="17" y="37" width="30" height="20" rx="3" fill="#fff" stroke="#0b1b3f" stroke-width="2.5"/><circle cx="47" cy="30" r="2.6" fill="'+cssv("--rc-acc")+'"/><path d="M23 44h18M23 50h11" stroke="#0b1b3f" stroke-width="2.5" stroke-linecap="round"/></g></svg>';
  const url="data:image/svg+xml,"+encodeURIComponent(svg);
- const ic=document.createElement("link");ic.rel="icon";ic.type="image/svg+xml";ic.href=url;document.head.append(ic);
- try{const im=new Image();im.onload=()=>{try{const c=document.createElement("canvas");c.width=c.height=180;c.getContext("2d").drawImage(im,0,0,180,180);const a=document.createElement("link");a.rel="apple-touch-icon";a.href=c.toDataURL("image/png");document.head.append(a)}catch(e){}};im.src=url}catch(e){}
+ document.querySelectorAll("link[data-pro-ic]").forEach(x=>x.remove());
+ const ic=document.createElement("link");ic.rel="icon";ic.type="image/svg+xml";ic.href=url;ic.dataset.proIc="1";document.head.append(ic);
+ try{const im=new Image();im.onload=()=>{try{const c=document.createElement("canvas");c.width=c.height=180;c.getContext("2d").drawImage(im,0,0,180,180);const a=document.createElement("link");a.rel="apple-touch-icon";a.href=c.toDataURL("image/png");a.dataset.proIc="1";document.head.append(a)}catch(e){}};im.src=url}catch(e){}
+}
+function themeMeta(){const m=document.querySelector('meta[name="theme-color"]');if(m)m.content=cssv("--bg")||m.content}
+favicon();themeMeta();
+
+
+/* ---------- Theme picker: every visitor can choose a look (saved on their device) ---------- */
+const THEMES=[["aurora","Aurora","#7c3aed","#ec4899"],["ocean","Ocean","#0284c7","#14b8a6"],["emerald","Emerald","#065f46","#84cc16"],["sunset","Sunset","#dc2626","#f59e0b"],["rose","Rose","#9f1239","#fb7185"],["graphite","Graphite","#18181b","#a3e635"]];
+const curTheme=()=>{const t=document.documentElement.getAttribute("data-theme");return THEMES.some(x=>x[0]===t)?t:"aurora"};
+function setTheme(id){
+ try{localStorage.setItem("pa_theme",id)}catch(e){}
+ document.documentElement.setAttribute("data-theme",id);favicon();themeMeta();
+ document.querySelectorAll(".thm-p button").forEach(b=>b.classList.toggle("cur",b.textContent===(THEMES.find(x=>x[0]===id)||[])[1]));
+}
+(function(){
+ const PAL='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18c1.2 0 2-.8 2-1.8 0-.5-.2-.9-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1 .8-1.8 1.8-1.8H17a4 4 0 0 0 4-4c0-4.4-4-8-9-8z"/><circle cx="7.5" cy="11" r="1.1" fill="currentColor"/><circle cx="10.5" cy="7.2" r="1.1" fill="currentColor"/><circle cx="15" cy="7.4" r="1.1" fill="currentColor"/></svg>';
+ const box=el("div",{cls:"thm"});
+ const close=()=>{box.classList.remove("open");btn.setAttribute("aria-expanded","false")};
+ const btn=el("button",{type:"button",cls:"thm-b","aria-label":"Choose theme colour","aria-expanded":"false",on:{click:e=>{e.stopPropagation();const o=box.classList.toggle("open");btn.setAttribute("aria-expanded",String(o))}}});
+ btn.innerHTML=PAL;
+ const panel=el("div",{cls:"thm-p",role:"group","aria-label":"Theme colours",on:{click:e=>e.stopPropagation()}},
+  el("div",{cls:"thm-t"},"Choose your theme"),
+  THEMES.map(t=>el("button",{type:"button",cls:t[0]===curTheme()?"cur":"",style:"background:linear-gradient(135deg,"+t[2]+","+t[3]+")",on:{click:()=>{setTheme(t[0]);setTimeout(close,250)}}},t[1])));
+ box.append(btn,panel);document.body.append(box);
+ document.addEventListener("click",close);
+ document.addEventListener("keydown",e=>{if(e.key==="Escape")close()});
 })();
 
 /* ---------- Confetti ---------- */
 function confetti(){
  if(matchMedia("(prefers-reduced-motion:reduce)").matches)return;
  const cv=el("canvas",{cls:"confetti"});cv.width=innerWidth;cv.height=innerHeight;document.body.append(cv);
- const x=cv.getContext("2d"),cols=["#fbbf24","#0b1b3f","#30b350","#86a8ff","#ff3b30","#c19bff"];
+ const x=cv.getContext("2d"),cols=[cssv("--g1"),cssv("--g3"),"#22c55e","#38bdf8","#f59e0b",cssv("--rc-acc")];
  const ps=Array.from({length:90},()=>({x:innerWidth/2+(Math.random()-.5)*120,y:innerHeight*.55,vx:(Math.random()-.5)*14,vy:-Math.random()*14-4,s:5+Math.random()*6,r:Math.random()*6,vr:(Math.random()-.5)*.4,c:cols[Math.random()*cols.length|0]}));
  let t=0;
  (function f(){x.clearRect(0,0,cv.width,cv.height);
@@ -255,25 +282,26 @@ const inRange=o=>{
 };
 AVS.splice(0,AVS.length,["orders","Orders"],["board","Board"],["sales","Sales"],["insights","Insights"],["customers","Customers"],["share","Share"]);
 
-/* ----- Orders: more filters, sort, bulk actions ----- */
+/* ----- Orders: tidy filter panel, sort, bulk actions ----- */
 window.vOrders=function(c){
  const cnt=s=>s==="Semua"?AL.length:AL.filter(o=>o.state===s).length;
  c.append(el("div",{cls:"stats"},stat(AL.length,"Total orders"),stat(AL.filter(o=>o.state!==ST[3]).length,"In progress"),stat(rm(sumT(AL.filter(o=>o.paid))),"Paid"),stat(rm(sumT(AL.filter(o=>!o.paid))),"Unpaid")));
- const bar=el("div",{cls:"chips"});
- ["Semua",...ST].forEach(s=>bar.append(el("button",{cls:q===s?"y":"g",on:{click:()=>{q=s;renderAV()}}},(s==="Semua"?"All":L(s))+" · "+cnt(s))));
- const bar2=el("div",{cls:"chips"});
- [["all","Any payment"],["unpaid","Unpaid"],["paid","Paid"]].forEach(([v,l])=>bar2.append(el("button",{cls:pPay===v?"y":"g",on:{click:()=>{pPay=v;renderAV()}}},l)));
- const mk=(val,opts,fn)=>el("select",{on:{change:e=>fn(e.target.value)}},opts.map(([v,l])=>el("option",{value:v,selected:v===val},l)));
- bar2.append(
-  mk(pRng,[["all","All time"],["today","Today"],["7d","Last 7 days"],["month","This month"]],v=>{pRng=v;listOrders()}),
-  mk(pSort,[["new","Newest first"],["old","Oldest first"],["top","Highest total"]],v=>{pSort=v;listOrders()}));
- const bar3=el("div",{cls:"chips"},
-  el("button",{cls:"g",on:{click:refresh}},"Refresh"),
-  el("button",{cls:"g",on:{click:()=>{shown.forEach(o=>SEL.add(o.code));listOrders()}}},"Select shown"),
-  el("button",{cls:"g",on:{click:()=>csv(shown.length?shown:AL)}},"Export CSV"),
-  el("button",{cls:"g",on:{click:async()=>{await sb.auth.signOut();adminAuthed=false;loadAdmin()}}},"Sign out"));
+ const SHORT={"Semua":"All","Diterima":"Received","Sedang print":"Printing","Siap, boleh ambil":"Ready","Selesai":"Completed"};
+ const st=el("div",{cls:"fst"});
+ ["Semua",...ST].forEach(s=>st.append(el("button",{type:"button",cls:q===s?"y":"g",on:{click:()=>{q=s;renderAV()}}},el("span",{},SHORT[s]),el("b",{},String(cnt(s))))));
+ const mk=(val,opts,fn,label)=>el("label",{cls:"fsl"},el("small",{},label),el("select",{on:{change:e=>fn(e.target.value)}},opts.map(([v,l])=>el("option",{value:v,selected:v===val},l))));
+ const sel=el("div",{cls:"fsel"},
+  mk(pPay,[["all","Any"],["unpaid","Unpaid"],["paid","Paid"]],v=>{pPay=v;listOrders()},"Payment"),
+  mk(pRng,[["all","All time"],["today","Today"],["7d","Last 7 days"],["month","This month"]],v=>{pRng=v;listOrders()},"Date"),
+  mk(pSort,[["new","Newest first"],["old","Oldest first"],["top","Highest total"]],v=>{pSort=v;listOrders()},"Sort"));
+ const tools=el("div",{cls:"ftools"},
+  el("button",{type:"button",cls:"g",on:{click:refresh}},"Refresh"),
+  el("button",{type:"button",cls:"g",on:{click:()=>{shown.forEach(o=>SEL.add(o.code));listOrders()}}},"Select shown"),
+  el("button",{type:"button",cls:"g",on:{click:()=>csv(shown.length?shown:AL)}},"Export CSV"));
  const se=el("input",{type:"search",cls:"srch",id:"osrch",placeholder:"Search name, phone, code or notes",value:qs,on:{input:e=>{qs=e.target.value;listOrders()}}});
- c.append(bar,bar2,bar3,se,el("div",{id:"bulk",cls:"bulk glass"}),el("div",{id:"ol"}));
+ const head=el("div",{cls:"fph"},el("b",{},"Orders"),el("button",{type:"button",cls:"linkish",on:{click:async()=>{await sb.auth.signOut();adminAuthed=false;loadAdmin()}}},"Sign out"));
+ c.append(el("div",{cls:"card fp"},head,se,el("div",{cls:"fcap"},"Status"),st,el("div",{cls:"fcap"},"Filter"),sel,tools),
+  el("div",{id:"bulk",cls:"bulk glass"}),el("div",{id:"ol"}));
  listOrders();
 };
 window.listOrders=function(){
@@ -295,46 +323,137 @@ function bulkUI(){
   el("button",{cls:"g",on:{click:()=>patch([...SEL],{state:ST[3]})}},"Mark completed"),
   el("button",{cls:"g",on:{click:()=>{SEL.clear();listOrders()}}},"Clear"));
 }
-const _oc=window.orderCard;
+
+/* ----- Receipt: shareable link + WhatsApp message ----- */
+const b64e=o=>{const by=new TextEncoder().encode(JSON.stringify(o));let s="";by.forEach(x=>s+=String.fromCharCode(x));return btoa(s).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"")};
+const b64d=t=>{const s=atob(t.replace(/-/g,"+").replace(/_/g,"/"));const by=Uint8Array.from(s,x=>x.charCodeAt(0));return JSON.parse(new TextDecoder().decode(by))};
+const maskPh=p=>{const d=String(p||"").replace(/\D/g,"");return d.length>6?d.slice(0,3)+"-***"+d.slice(-4):""};
+const rcData=o=>({c:o.code,n:o.name,p:maskPh(o.phone),d:o.created_at,i:new Date().toISOString(),t:Number(o.total)||0,k:o.paid?1:0,
+ f:o.files.map(f=>[String(f.name).slice(0,48),f.pages,f.copies,f.colour,f.sides,f.cost])});
+const rcUrl=o=>SITE()+"#receipt="+b64e({...rcData(o),k:1}); /* link is only sent once payment is received */
+function rcParse(t){
+ try{
+  const d=b64d(t);if(!d||typeof d!=="object"||!/^[A-Za-z0-9]{6}$/.test(String(d.c))||!Array.isArray(d.f)||d.f.length>30)return null;
+  const num=x=>{x=Number(x);return isFinite(x)?x:0};
+  return{c:String(d.c).toUpperCase(),n:String(d.n||"").slice(0,80),p:String(d.p||"").slice(0,20),d:String(d.d||""),i:String(d.i||""),t:num(d.t),k:d.k?1:0,
+   f:d.f.map(a=>({n:String(a[0]||"file.pdf").slice(0,60),p:Math.max(0,num(a[1])),c:Math.max(1,num(a[2])),col:a[3]==="col"?"col":"bw",s:Number(a[4])===2?2:1,$:num(a[5])}))};
+ }catch(e){return null}
+}
+function waReceiptUrl(o){
+ const first=String(o.name||"").trim().split(/\s+/)[0]||"there";
+ const when=new Date(o.created_at).toLocaleString("en-MY",{day:"numeric",month:"short",year:"numeric",hour:"numeric",minute:"2-digit"});
+ const lines=["\u{1F9FE} *PAYMENT RECEIPT*","*Printing Service by Amin*","━━━━━━━━━━━━","",
+  "Hi "+first+" \u{1F44B} Thank you! Your payment is received ✅","",
+  "\u{1F516} Order: *"+o.code+"*","\u{1F4C5} "+when,"",
+  ...o.files.map(f=>"\u{1F4C4} *"+f.name+"*\n      "+f.pages+" pages × "+f.copies+" · "+(f.colour==="bw"?"B&W":"Colour")+" · "+sideTxt(f)+"  —  "+rm(f.cost)),"",
+  "\u{1F4B0} *TOTAL PAID: "+rm(o.total)+"*","━━━━━━━━━━━━","",
+  "\u{1F517} Full receipt (save as PDF):",rcUrl(o),"",
+  "\u{1F4CD} Track your order:",SITE()+"#track-"+o.code,"",
+  "We'll message you when it's ready for pick-up. Thank you! \u{1F64F}"];
+ return "https://wa.me/"+wa(o.phone)+"?text="+encodeURIComponent(lines.join("\n"));
+}
+const ICON='<svg viewBox="0 0 64 64"><rect x="19" y="7" width="26" height="18" rx="3" fill="#fff" stroke="#0b1b3f" stroke-width="2.5"/><rect x="7" y="22" width="50" height="26" rx="6" fill="#0b1b3f"/><rect x="19" y="38" width="26" height="19" rx="3" fill="#fff" stroke="#0b1b3f" stroke-width="2.5"/><circle cx="48" cy="31" r="2.5" style="fill:var(--rc-acc)"/></svg>';
+const TICK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+function closeRc(){
+ const r=$("rcv");if(r)r.remove();document.body.style.overflow="";document.removeEventListener("keydown",rcKey);
+ if(/^#receipt=/.test(location.hash))try{history.replaceState(null,"",location.pathname+location.search)}catch(e){}
+}
+function rcKey(e){if(e.key==="Escape")closeRc()}
+/* d = receipt data; o = full order (admin only, enables WhatsApp send) */
+function showReceipt(d,o){
+ closeRc();
+ const paid=!!d.k,dt=x=>{const v=new Date(x);return isNaN(v)?"":v.toLocaleString("en-MY",{day:"numeric",month:"short",year:"numeric",hour:"numeric",minute:"2-digit"})};
+ const first=(d.n||"").trim().split(/\s+/)[0]||"there";
+ let qr="";try{qr=qrCanvas(SITE()+"#track-"+d.c).toDataURL("image/png")}catch(e){}
+ const items=d.f.map(f=>'<div class="rci"><div class="rci1"><b>'+esc(f.n)+'</b><span>'+rm(f.$)+'</span></div><div class="rci2"><i>'+esc(f.p)+' page'+(f.p===1?"":"s")+' × '+esc(f.c)+'</i><i>'+(f.col==="bw"?"B&amp;W":"Colour")+'</i><i>'+esc(sideTxt({sides:f.s,pages:f.p}))+'</i></div></div>').join("");
+ const card=html(
+  '<div class="rch"><span class="rcic">'+ICON+'</span><div><b>Printing Service</b><span class="rcby">by Amin</span></div><em>'+(paid?"PAYMENT RECEIPT":"ORDER SUMMARY")+'</em></div>'+
+  '<div class="rcb">'+
+   '<div class="rcst '+(paid?"ok":"wait")+'"><span>'+(paid?TICK:"!")+'</span>'+(paid?"Payment received":"Awaiting payment")+'</div>'+
+   '<div class="rcam"><small>'+(paid?"Amount paid":"Amount due")+'</small><b>'+rm(d.t)+'</b></div>'+
+   '<p class="rcth">'+(paid?"Thank you, "+esc(first)+"! 🙏":"Hi "+esc(first)+", please pay by QR and show your receipt.")+'</p>'+
+   '<dl class="rcd"><div><dt>Receipt no.</dt><dd class="mono">'+esc(d.c)+'</dd></div><div><dt>Order date</dt><dd>'+esc(dt(d.d))+'</dd></div><div><dt>Customer</dt><dd>'+esc(d.n)+'</dd></div>'+(d.p?'<div><dt>Phone</dt><dd>'+esc(d.p)+'</dd></div>':'')+(d.i?'<div><dt>Issued</dt><dd>'+esc(dt(d.i))+'</dd></div>':'')+'</dl>'+
+   '<div class="rcsep"></div><div class="rcit">'+items+'</div>'+
+   '<div class="rctot"><span>'+(paid?"Total paid":"Total due")+'</span><b>'+rm(d.t)+'</b></div>'+
+   (qr?'<div class="rcqr"><img src="'+qr+'" alt="QR to track order"><p><b>Track your order</b>Scan the QR, or open the link sent on WhatsApp. Show this receipt at pick-up.</p></div>':'')+
+   '<div class="rcft">Questions? WhatsApp <b>018-7771477</b><br>Thank you for choosing Printing Service by Amin</div>'+
+  '</div><div class="rcz"></div>',"rcp");
+ const acts=el("div",{cls:"rcv-act"});
+ if(o)acts.append(el("a",{cls:"btn wa",href:waReceiptUrl(o),target:"_blank",rel:"noopener"},"Send on WhatsApp"));
+ else acts.append(el("a",{cls:"btn wa",href:"#track-"+d.c,on:{click:e=>{e.preventDefault();closeRc();tab("C");$("ck").value=d.c;$("ckb").click()}}},"Track my order"));
+ acts.append(el("button",{type:"button",cls:"pr",on:{click:()=>window.print()}},"Save / Print PDF"),el("button",{type:"button",cls:"cl",on:{click:closeRc}},"Close"));
+ const wrap=el("div",{id:"rcv",cls:"rcv",role:"dialog","aria-modal":"true","aria-label":"Receipt "+d.c,on:{click:e=>{if(e.target.id==="rcv"||e.target.classList.contains("rcv-in"))closeRc()}}},el("div",{cls:"rcv-in"},card,acts));
+ document.body.append(wrap);document.body.style.overflow="hidden";wrap.scrollTop=0;document.addEventListener("keydown",rcKey);
+}
+window.receipt=function(o){showReceipt(rcParse(b64e(rcData(o))),o)};
+/* small sheet used when the browser blocks the WhatsApp pop-up */
+function sendSheet(o){
+ const w=el("div",{id:"rcv",cls:"rcv sheet",role:"dialog","aria-modal":"true",on:{click:e=>{if(e.target.id==="rcv")closeRc()}}},
+  el("div",{cls:"rcv-in"},el("div",{cls:"sheetb"},el("div",{cls:"okh"},ico(CHECK),el("b",{},"Marked as paid")),el("p",{},"Send the receipt to "+o.name+" on WhatsApp?"),
+   el("div",{cls:"rcv-act"},el("a",{cls:"btn wa",href:waReceiptUrl(o),target:"_blank",rel:"noopener",on:{click:()=>setTimeout(closeRc,300)}},"Send receipt"),el("button",{type:"button",cls:"cl",on:{click:closeRc}},"Later")))));
+ document.body.append(w);
+}
+
+/* ----- Order card (tidy layout, customer note highlighted) ----- */
 window.orderCard=function(o){
- const card=_oc(o),idx=ST.indexOf(o.state);
- const hd=card.querySelector(".hd");
- if(hd&&hd.firstChild){
-  const chk=el("input",{type:"checkbox",cls:"selchk",title:"Select",checked:SEL.has(o.code),on:{change:e=>{e.target.checked?SEL.add(o.code):SEL.delete(o.code);bulkUI()}}});
-  hd.prepend(el("span",{cls:"lft"},chk,hd.firstChild));
- }
- const mut=card.querySelector(".mut");
- if(mut)mut.append(" · "+AGE(o.created_at)+" · "+pagesOf(o)+" pages");
- if(o.state!==ST[3]&&Date.now()-new Date(o.created_at)>864e5){card.classList.add("odue");if(mut)mut.append(" ",el("span",{cls:"tag"},"Waiting over 24h"))}
- const row=card.querySelector(".row");
- if(row){
-  if(idx>-1&&idx<3)row.prepend(el("button",{cls:"y",on:{click:()=>patch([o.code],{state:ST[idx+1]})}},"→ "+L(ST[idx+1])));
-  if(!o.paid){
-   const rt="Hi "+o.name+", a friendly reminder that order "+o.code+" ("+rm(o.total)+") is not paid yet. You can pay by QR here: "+SITE()+"#pay . Thank you! - Printing Service by Amin";
-   row.append(el("a",{cls:"btn t",href:"https://wa.me/"+wa(o.phone)+"?text="+encodeURIComponent(rt),target:"_blank",rel:"noopener"},"Remind"));
-  }
- }
- return card;
+ const idx=ST.indexOf(o.state);
+ const upd2=async p=>{const {error}=await sb.from("orders").update(p).eq("code",o.code);if(error)alert(error.message);else refresh()};
+ const setPaid=async()=>{
+  const will=!o.paid;let w=null;
+  if(will){try{w=window.open("","_blank")}catch(e){}}  /* opened inside the tap so the browser allows it */
+  const {error}=await sb.from("orders").update({paid:will}).eq("code",o.code);
+  if(error){if(w)w.close();alert(error.message);return}
+  if(will){if(w){w.location=waReceiptUrl(o)}else sendSheet(o)}
+  refresh();
+ };
+ const chk=el("input",{type:"checkbox",cls:"selchk",title:"Select",checked:SEL.has(o.code),on:{change:e=>{e.target.checked?SEL.add(o.code):SEL.delete(o.code);bulkUI()}}});
+ const sel=el("select",{cls:"stsel","aria-label":"Order status",on:{change:e=>upd2({state:e.target.value})}});
+ ST.forEach(s=>{const x=el("option",{value:s},L(s));if(s===o.state)x.selected=true;sel.append(x)});
+ const due=o.state!==ST[3]&&Date.now()-new Date(o.created_at)>864e5;
+ const cell=(k,v,sub)=>el("div",{},el("small",{},k),el("b",{},v),sub?el("em",{},sub):null);
+ const placed=new Date(o.created_at).toLocaleString("en-MY",{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"});
+ const text="Hi "+o.name+", your order "+o.code+" is now: "+L(o.state)+". Total: "+rm(o.total)+". Track it here: "+SITE()+"#track-"+o.code+" - Printing Service by Amin";
+ const rt="Hi "+o.name+", a friendly reminder that order "+o.code+" ("+rm(o.total)+") is not paid yet. You can pay by QR here: "+SITE()+"#pay . Thank you! - Printing Service by Amin";
+ const openFile=async f=>{const w=window.open("","_blank");const {data,error}=await sb.storage.from("pdfs").createSignedUrl(f.path,3600);if(error){w&&w.close();alert(error.message)}else if(w)w.location=data.signedUrl};
+ return el("div",{cls:"card ord"+(due?" odue":"")},
+  el("div",{cls:"oh"},el("div",{cls:"lft"},chk,el("div",{cls:"who"},el("b",{},o.name),el("span",{cls:"codetag mono"},o.code))),el("span",{cls:"pill"+(o.paid?" ok":" bad")},o.paid?"Paid":"Unpaid")),
+  el("div",{cls:"om"},cell("Phone",o.phone),cell("Placed",AGE(o.created_at),placed),cell("Pages",String(pagesOf(o)))),
+  due?el("div",{},el("span",{cls:"tag"},"Waiting over 24h")):null,
+  o.notes?el("div",{cls:"onote"},el("small",{},"Customer note"),el("b",{},o.notes)):null,
+  el("div",{cls:"ofiles"},o.files.map(f=>el("div",{cls:"ofile"},
+   el("div",{cls:"of1"},el("button",{type:"button",cls:"linkbtn",on:{click:()=>openFile(f)}},f.name),el("b",{},rm(f.cost))),
+   el("div",{cls:"of2"},el("i",{},f.pages+" pages × "+f.copies),el("i",{},f.colour==="bw"?"B&W":"Colour"),el("i",{},sideTxt(f)))))),
+  el("div",{cls:"otot"},el("span",{},"Total"),el("b",{},rm(o.total))),
+  el("div",{cls:"oa"},
+   el("div",{cls:"oa1"},sel,idx>-1&&idx<3?el("button",{type:"button",cls:"y big",on:{click:()=>patch([o.code],{state:ST[idx+1]})}},"→ "+L(ST[idx+1])):null),
+   el("div",{cls:"oa2"},
+    el("button",{type:"button",cls:o.paid?"g":"y",on:{click:setPaid}},o.paid?"Mark as unpaid":"Mark as paid"),
+    o.paid?el("a",{cls:"btn wa",href:waReceiptUrl(o),target:"_blank",rel:"noopener"},"Send receipt"):el("a",{cls:"btn t",href:"https://wa.me/"+wa(o.phone)+"?text="+encodeURIComponent(rt),target:"_blank",rel:"noopener"},"Remind"),
+    el("a",{cls:"btn t",href:"https://wa.me/"+wa(o.phone)+"?text="+encodeURIComponent(text),target:"_blank",rel:"noopener"},"WhatsApp"),
+    el("button",{type:"button",cls:"g",on:{click:()=>receipt(o)}},"Receipt"),
+    el("button",{type:"button",cls:"g dng",on:{click:async()=>{if(!confirm("Delete order "+o.code+"?"))return;await sb.storage.from("pdfs").remove(o.files.map(f=>f.path));await sb.from("orders").delete().eq("code",o.code);refresh()}}},"Delete"))));
 };
 
-/* ----- Board (drag and drop) ----- */
+/* ----- Board (stacked top to bottom, drag and drop or arrows) ----- */
 window.vBoard=function(c){
- c.append(el("div",{cls:"hint"},"Drag a card to another column, or use the arrows. Cards update the order status straight away."));
+ c.append(el("div",{cls:"hint"},"Each status is a section, from top to bottom. Tap the arrows to move an order, or drag a card to another section on a computer."));
  const board=el("div",{cls:"board"});
  ST.forEach((s,i)=>{
   const all=AL.filter(o=>o.state===s),list=i===3?all.slice(0,15):all;
-  const col=el("div",{cls:"bcol"},el("div",{cls:"bh"},el("b",{},L(s)),el("span",{cls:"cnt"},String(all.length))));
+  const col=el("details",{cls:"bcol s"+i,open:i<3});
+  col.append(el("summary",{cls:"bh"},el("span",{cls:"dot"}),el("b",{},L(s)),el("span",{cls:"cnt"},String(all.length))));
   col.addEventListener("dragover",e=>{e.preventDefault();col.classList.add("over")});
   col.addEventListener("dragleave",()=>col.classList.remove("over"));
   col.addEventListener("drop",e=>{e.preventDefault();col.classList.remove("over");const code=e.dataTransfer.getData("text/plain"),o=AL.find(x=>x.code===code);if(o&&o.state!==s)patch([code],{state:s})});
   list.forEach(o=>{
    const card=el("div",{cls:"bcard",draggable:true},
-    el("div",{cls:"t1"},el("b",{},o.name),el("span",{cls:"pill"+(o.paid?" ok":" bad")},o.paid?"Paid":"Unpaid")),
-    el("small",{},o.code+" · "+o.files.length+" file"+(o.files.length>1?"s":"")+" · "+pagesOf(o)+" pages"),
-    el("small",{},rm(o.total)+" · "+AGE(o.created_at)),
+    el("div",{cls:"bmain"},
+     el("div",{cls:"t1"},el("b",{},o.name),el("span",{cls:"codetag mono"},o.code),el("span",{cls:"pill"+(o.paid?" ok":" bad")},o.paid?"Paid":"Unpaid")),
+     el("small",{},o.files.length+" file"+(o.files.length>1?"s":"")+" · "+pagesOf(o)+" pages · "+rm(o.total)+" · "+AGE(o.created_at)),
+     o.notes?el("div",{cls:"bnote"},o.notes):null),
     el("div",{cls:"acts"},
-     i>0?el("button",{cls:"g",on:{click:()=>patch([o.code],{state:ST[i-1]})}},"←"):null,
-     i<3?el("button",{cls:"y",on:{click:()=>patch([o.code],{state:ST[i+1]})}},"→"):null,
+     i>0?el("button",{type:"button",cls:"g",title:"Move back",on:{click:()=>patch([o.code],{state:ST[i-1]})}},"← "+L(ST[i-1])):null,
+     i<3?el("button",{type:"button",cls:"y",title:"Move forward",on:{click:()=>patch([o.code],{state:ST[i+1]})}},"→ "+L(ST[i+1])):null,
      el("a",{cls:"btn t",href:"https://wa.me/"+wa(o.phone),target:"_blank",rel:"noopener"},"Chat")));
    card.addEventListener("dragstart",e=>{e.dataTransfer.setData("text/plain",o.code);e.dataTransfer.effectAllowed="move"});
    col.append(card);
@@ -359,7 +478,7 @@ window.vIns=function(c){
  const days=[];for(let i=29;i>=0;i--){const a=new Date(d0);a.setDate(a.getDate()-i);const b=new Date(a);b.setDate(b.getDate()+1);days.push(paid.filter(o=>{const x=new Date(o.created_at);return x>=a&&x<b}).reduce((s,o)=>s+o.total,0))}
  const mx=Math.max(1,...days),W=300,Ht=80;
  const line=days.map((v,i)=>(i/(days.length-1)*W).toFixed(1)+","+(Ht-6-(v/mx)*(Ht-14)).toFixed(1)).join(" ");
- const spark='<svg viewBox="0 0 '+W+' '+Ht+'" preserveAspectRatio="none" class="spark"><polygon points="0,'+Ht+' '+line+' '+W+','+Ht+'" style="fill:rgba(251,191,36,.25)"/><polyline points="'+line+'" style="fill:none;stroke:var(--yel);stroke-width:2.5;stroke-linejoin:round"/></svg>';
+ const spark='<svg viewBox="0 0 '+W+' '+Ht+'" preserveAspectRatio="none" class="spark"><polygon points="0,'+Ht+' '+line+' '+W+','+Ht+'" style="fill:var(--ring)"/><polyline points="'+line+'" style="fill:none;stroke:var(--yel);stroke-width:2.5;stroke-linejoin:round"/></svg>';
  const R=38,C=2*Math.PI*R;
  const donut='<svg viewBox="0 0 100 100" class="donut"><circle cx="50" cy="50" r="'+R+'" style="fill:none;stroke:var(--ink2);opacity:.45;stroke-width:14"/><circle cx="50" cy="50" r="'+R+'" style="fill:none;stroke:var(--yel);stroke-width:14;stroke-dasharray:'+(C*cp).toFixed(1)+' '+C.toFixed(1)+';transform:rotate(-90deg);transform-origin:50% 50%"/><text x="50" y="55" text-anchor="middle" style="fill:var(--ink);font:800 16px system-ui">'+Math.round(cp*100)+'%</text></svg>';
  const hrs=Array(24).fill(0),wk=Array(7).fill(0);AL.forEach(o=>{const d=new Date(o.created_at);hrs[d.getHours()]++;wk[d.getDay()]++});
@@ -386,7 +505,7 @@ window.renderAV=function(){const c=$("ac");if(!c)return;c.replaceChildren();(({o
 function poster(){
  const w=window.open("","_blank");if(!w){alert("Please allow pop-ups to open the poster.");return}
  let qr="";try{qr=qrCanvas(SITE()).toDataURL("image/png")}catch(e){}
- w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Poster - Printing Service by Amin</title><style>@page{size:A4;margin:0}*{box-sizing:border-box}body{margin:0;font-family:-apple-system,"Segoe UI",Inter,sans-serif;background:#fff;color:#0b1b3f}.p{width:210mm;min-height:297mm;margin:0 auto;padding:18mm 16mm;text-align:center;background:linear-gradient(#fff7dc,#fff)}h1{margin:0;font-size:44px;letter-spacing:-.02em}.by{display:inline-block;background:#fbbf24;padding:2px 18px;border-radius:99px;font-style:italic;font-weight:800;font-size:26px;margin-top:6px}h2{font-size:30px;margin:24px 0 6px}img{width:90mm;height:90mm;border:6px solid #0b1b3f;border-radius:18px;margin:10px 0;background:#fff}table{margin:14px auto;border-collapse:collapse;font-size:22px}td,th{padding:8px 22px;border-bottom:2px solid #fbbf24}th{text-align:left}.s{display:flex;gap:10px;justify-content:center;margin-top:18px;font-weight:700;font-size:18px}.s div{background:#0b1b3f;color:#fff;padding:12px 16px;border-radius:14px}.w{margin-top:18px;font-size:22px;font-weight:700}button{margin:18px auto;display:block;padding:12px 26px;border:0;border-radius:99px;background:#0b1b3f;color:#fff;font-size:16px;font-weight:600}@media print{.np{display:none}}</style></head><body><div class="p"><h1>Printing Service</h1><span class="by">by Amin</span><h2>Scan. Upload your PDF. Pick up.</h2>'+(qr?'<img src="'+qr+'" alt="QR">':'')+'<table><tr><th></th><th>Single-sided</th><th>Double-sided</th></tr><tr><th>Black &amp; white</th><td>RM0.30 / page</td><td>RM0.60 / sheet</td></tr><tr><th>Colour</th><td>RM0.60 / page</td><td>RM1.20 / sheet</td></tr></table><div class="s"><div>1. Submit PDF</div><div>2. Pay by QR</div><div>3. Pick up</div></div><div class="w">WhatsApp 018-7771477</div></div><button class="np" onclick="window.print()">Print / Save as PDF</button></body></html>');
+ w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Poster - Printing Service by Amin</title><style>@page{size:A4;margin:0}*{box-sizing:border-box}body{margin:0;font-family:-apple-system,"Segoe UI",Inter,sans-serif;background:#fff;color:'+cssv('--rc-dark')+'}.p{width:210mm;min-height:297mm;margin:0 auto;padding:18mm 16mm;text-align:center;background:linear-gradient('+cssv('--rc-soft')+',#fff)}h1{margin:0;font-size:44px;letter-spacing:-.02em}.by{display:inline-block;background:linear-gradient(135deg,'+cssv('--g1')+','+cssv('--g3')+');color:#fff;padding:2px 18px;border-radius:99px;font-style:italic;font-weight:800;font-size:26px;margin-top:6px}h2{font-size:30px;margin:24px 0 6px}img{width:90mm;height:90mm;border:6px solid '+cssv('--rc-dark')+';border-radius:18px;margin:10px 0;background:#fff}table{margin:14px auto;border-collapse:collapse;font-size:22px}td,th{padding:8px 22px;border-bottom:2px solid '+cssv('--rc-line')+'}th{text-align:left}.s{display:flex;gap:10px;justify-content:center;margin-top:18px;font-weight:700;font-size:18px}.s div{background:'+cssv('--rc-dark')+';color:#fff;padding:12px 16px;border-radius:14px}.w{margin-top:18px;font-size:22px;font-weight:700}button{margin:18px auto;display:block;padding:12px 26px;border:0;border-radius:99px;background:'+cssv('--rc-dark')+';color:#fff;font-size:16px;font-weight:600}@media print{.np{display:none}}</style></head><body><div class="p"><h1>Printing Service</h1><span class="by">by Amin</span><h2>Scan. Upload your PDF. Pick up.</h2>'+(qr?'<img src="'+qr+'" alt="QR">':'')+'<table><tr><th></th><th>Single-sided</th><th>Double-sided</th></tr><tr><th>Black &amp; white</th><td>RM0.30 / page</td><td>RM0.60 / sheet</td></tr><tr><th>Colour</th><td>RM0.60 / page</td><td>RM1.20 / sheet</td></tr></table><div class="s"><div>1. Submit PDF</div><div>2. Pay by QR</div><div>3. Pick up</div></div><div class="w">WhatsApp 018-7771477</div></div><button class="np" onclick="window.print()">Print / Save as PDF</button></body></html>');
  w.document.close();
 }
 const _vs=vShare;
@@ -406,6 +525,9 @@ window.csv=function(list){
 
 /* ----- Deep links: #pay and re-run tracking with live features ----- */
 if(location.hash==="#pay")tab("B");
+const rcm=location.hash.match(/^#receipt=([A-Za-z0-9_-]+)$/);
+if(rcm){const d=rcParse(rcm[1]);if(d)showReceipt(d,null)}
+window.addEventListener("hashchange",()=>{const m=location.hash.match(/^#receipt=([A-Za-z0-9_-]+)$/);if(m){const d=rcParse(m[1]);if(d)showReceipt(d,null)}});
 const hm2=location.hash.match(/^#track-([A-Za-z0-9]{6})$/);
 if(hm2)check(hm2[1].toUpperCase());
 })();
