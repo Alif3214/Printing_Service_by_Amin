@@ -4,6 +4,7 @@
 if(!window.__appReady)return;
 
 const WA_NUM="60187771477";
+let bigBusy=0; /* >0 while a big PDF is being shrunk: Submit stays off */
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const flash=t=>{toast(t);clearTimeout(flash.t);flash.t=setTimeout(()=>{const e=$("toast");e&&e.classList.add("hide")},5000)};
 const buzz=()=>{try{beep();navigator.vibrate&&navigator.vibrate([120,60,120])}catch(e){}};
@@ -76,7 +77,7 @@ window.upd=function(){
   const pgs=files.reduce((a,f)=>a+nPg(f)*nCp(f),0),sh=files.reduce((a,f)=>a+sheets(f)*nCp(f),0),sv=files.reduce((a,f)=>a+saved(f),0);
   sub.textContent=files.length?files.length+" file"+(files.length>1?"s":"")+" · "+pgs+" pages · "+sh+" sheet"+(sh===1?"":"s")+" of paper"+(sv?" · saves "+sv:""):"No files added yet";
  }
- if(files.some(f=>f.bad))$("go").disabled=true;
+ if(files.some(f=>f.bad)||bigBusy)$("go").disabled=true;
 };
 
 /* ---------- PDF reading: page count, size, thumbnail ---------- */
@@ -149,6 +150,74 @@ const _rf=window.renderFiles;
 window.renderFiles=function(){_rf();files.forEach(f=>{if(!f._an)analyze(f)});decorate();fbar()};
 $("fl").addEventListener("input",decorate);
 
+
+/* ---------- Big PDFs: shrink in the browser so they fit the server limit ---------- */
+/* Every page is drawn and saved as a JPEG inside a new PDF (page size is kept). Text stays sharp enough to print, but can no longer be selected. */
+const MBYTES=1048576;
+const LEVELS=[{long:1754,q:.75},{long:1400,q:.62},{long:1100,q:.5}]; /* about 150, 120 and 95 dpi on A4 */
+async function shrinkPdf(file,L,cap,onPage,st){
+ const lib=await loadPdf();
+ const doc=await lib.getDocument({data:await file.arrayBuffer()}).promise;
+ const N=doc.numPages,enc=new TextEncoder(),parts=[],offs=[];let len=0;
+ const put=x=>{const u=typeof x==="string"?enc.encode(x):x;parts.push(u);len+=u.length};
+ put("%PDF-1.4\n");put(new Uint8Array([37,226,227,207,211,10]));
+ const kids=[];for(let k=0;k<N;k++)kids.push((3+3*k)+" 0 R");
+ offs[1]=len;put("1 0 obj\n<</Type/Catalog/Pages 2 0 R>>\nendobj\n");
+ offs[2]=len;put("2 0 obj\n<</Type/Pages/Kids["+kids.join(" ")+"]/Count "+N+">>\nendobj\n");
+ const cv=document.createElement("canvas"),ctx=cv.getContext("2d");
+ try{
+  for(let k=0;k<N;k++){
+   if(st.cancel)return null;
+   const pg=await doc.getPage(k+1),v1=pg.getViewport({scale:1}),W=v1.width,H=v1.height;
+   const vp=pg.getViewport({scale:Math.min(3,L.long/Math.max(W,H))});
+   cv.width=Math.max(1,Math.ceil(vp.width));cv.height=Math.max(1,Math.ceil(vp.height));
+   ctx.fillStyle="#fff";ctx.fillRect(0,0,cv.width,cv.height); /* white page, otherwise JPEG turns see-through areas black */
+   await pg.render({canvasContext:ctx,viewport:vp}).promise;
+   const jb=await new Promise(r=>cv.toBlob(r,"image/jpeg",L.q));
+   if(!jb)throw new Error("Cannot make the image");
+   const jpg=new Uint8Array(await jb.arrayBuffer());
+   pg.cleanup&&pg.cleanup();
+   const pid=3+3*k,cid=pid+1,iid=pid+2,w=W.toFixed(2),h=H.toFixed(2),cs="q "+w+" 0 0 "+h+" 0 0 cm /Im0 Do Q";
+   offs[pid]=len;put(pid+" 0 obj\n<</Type/Page/Parent 2 0 R/MediaBox[0 0 "+w+" "+h+"]/Resources<</XObject<</Im0 "+iid+" 0 R>>>>/Contents "+cid+" 0 R>>\nendobj\n");
+   offs[cid]=len;put(cid+" 0 obj\n<</Length "+cs.length+">>\nstream\n"+cs+"\nendstream\nendobj\n");
+   offs[iid]=len;put(iid+" 0 obj\n<</Type/XObject/Subtype/Image/Width "+cv.width+"/Height "+cv.height+"/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length "+jpg.length+">>\nstream\n");put(jpg);put("\nendstream\nendobj\n");
+   onPage(k+1,N);
+   if(k>=2&&k<N-1&&len/(k+1)*N>cap*1.15)return{over:true}; /* clearly will not fit at this level: try a stronger one */
+  }
+ }finally{cv.width=cv.height=0;doc.destroy&&doc.destroy()}
+ const M=3+3*N-1; /* objects 1..M, plus the free entry 0 */
+ const xr=len;let x="xref\n0 "+(M+1)+"\n0000000000 65535 f \n";
+ for(let i=1;i<=M;i++)x+=String(offs[i]).padStart(10,"0")+" 00000 n \n";
+ put(x+"trailer\n<</Size "+(M+1)+"/Root 1 0 R>>\nstartxref\n"+xr+"\n%%EOF\n");
+ return{blob:new Blob(parts,{type:"application/pdf"})};
+}
+async function handleBig(f){
+ const name=f.name,sz=f.size,cap=Math.floor(MAXB*.97);
+ if(files.length>=10){msg("sm","Skipped: "+name+" (max 10 files per order)",1);return}
+ if(sz>400*MBYTES){msg("sm","Skipped: "+name+" ("+Math.round(sz/MBYTES)+" MB is too big to shrink here. Please send it on WhatsApp.)",1);return}
+ const st={cancel:false},bar=el("i"),lab=el("span",{},"Starting..."),stop=el("button",{type:"button",cls:"g",on:{click:()=>{st.cancel=true;stop.disabled=true}}},"Cancel");
+ bigBusy++;$("go").disabled=true;
+ msg("sm",[el("div",{},el("b",{},"Making "+name+" smaller")),el("div",{cls:"mut"},Math.round(sz/MBYTES)+" MB is over the "+MAXB/MBYTES+" MB limit. Please keep this page open."),el("div",{cls:"pbar run"},bar),el("div",{cls:"mut"},lab),stop]);
+ let res=null,err=null;
+ try{
+  for(let li=0;li<LEVELS.length&&!res&&!st.cancel;li++){
+   const r=await shrinkPdf(f,LEVELS[li],cap,(k,N)=>{bar.style.width=Math.round(k/N*100)+"%";lab.textContent="Page "+k+" of "+N+(li?" (pass "+(li+1)+" of "+LEVELS.length+")":"")},st);
+   if(r&&r.blob){if(r.blob.size<=cap)res=r.blob;else if(li===LEVELS.length-1)res={tooBig:r.blob.size}}
+   else if(r&&r.over&&li===LEVELS.length-1)res={tooBig:cap+1};
+  }
+ }catch(e){err=e}
+ bigBusy--;
+ if(st.cancel){renderFiles();msg("sm","Cancelled. "+name+" was not added.",1);return}
+ if(err){renderFiles();msg("sm",err&&err.name==="PasswordException"?"Password-protected PDF. Please remove the password and upload again.":"Could not shrink "+name+" on this device. Please send it on WhatsApp, or use a smaller PDF.",1);return}
+ if(!res||res.tooBig){renderFiles();msg("sm",name+" is still over "+MAXB/MBYTES+" MB after shrinking. Please send it on WhatsApp (018-7771477) or split the PDF into parts.",1);return}
+ const nf=new File([res],name.replace(/\.pdf$/i,"")+" (compressed).pdf",{type:"application/pdf"});
+ files.push({file:nf,pages:"",copies:1,colour:"bw",sides:1});
+ renderFiles();
+ msg("sm",[el("div",{cls:"okh"},ico(CHECK),el("b",{},"Ready to submit")),el("div",{cls:"mut"},name+": "+Math.round(sz/MBYTES)+" MB → "+(res.size/MBYTES).toFixed(1)+" MB. Pages are saved as images, so text cannot be selected, but it prints fine.")]);
+}
+let bigQ=Promise.resolve();
+window.proBig=f=>{bigQ=bigQ.then(()=>handleBig(f)).catch(()=>{bigBusy=Math.max(0,bigBusy)});return bigQ};
+
 /* ---------- Upload progress bar ---------- */
 const prog=(function(){
  let on=false,tot=0,done=0,cnt=0,n=0;
@@ -165,7 +234,7 @@ const prog=(function(){
 })();
 try{
  const P0=Object.getPrototypeOf(sb.storage.from("pdfs")),up=P0.upload;
- if(typeof up==="function")P0.upload=async function(...a){const r=await up.apply(this,a);if(prog.on&&r&&!r.error)prog.add((a[1]&&a[1].size)||0);return r};
+ if(typeof up==="function")P0.upload=async function(...a){const r=await up.apply(this,a);if(prog.on&&r&&!r.error)prog.add((a[1]&&a[1].size)||0);if(r&&r.error&&/maximum allowed size|payload too large|exceeded|413/i.test(String(r.error.message||r.error.statusCode||""))){try{r.error.message="One file is too big for the server. Please make it under "+MAXB/1048576+" MB, or send it on WhatsApp."}catch(e){}}return r};
 }catch(e){}
 
 /* ---------- Submit wrapper: remember details, history, confetti, WhatsApp ---------- */

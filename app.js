@@ -74,9 +74,11 @@ box.append(el("div",{cls:"file"},
  el("div",{cls:"fc",id:"c"+i})))});upd()}
 function upd(){let t=0;files.forEach((f,i)=>{syncSides(f);t+=cost(f);const c=$("c"+i);if(c)c.replaceChildren(el("span",{},descF(f),(dbl(f)&&saved(f)>0)?el("span",{cls:"eco"}," · saves "+saved(f)+" sheet"+(saved(f)>1?"s":"")+" of paper"):null),el("b",{},rm(cost(f))))});
 $("tt").textContent=rm(t);$("go").disabled=!files.length||files.some(f=>!nPg(f))}
+/* Largest single file the server accepts (Supabase free plan limit = 50 MB). Bigger PDFs are shrunk in the browser by pro.js. */
+const MAXB=50*1048576;
 const addFiles=list=>{const bad=[];
 [...list].forEach(f=>{if(!(/\.pdf$/i.test(f.name)||f.type==="application/pdf"))bad.push(f.name+" (not a PDF)");
-else if(f.size>20*1048576)bad.push(f.name+" (over 20 MB)");
+else if(f.size>MAXB){if(window.proBig)window.proBig(f);else bad.push(f.name+" (over "+MAXB/1048576+" MB)")}
 else if(files.length>=10)bad.push(f.name+" (max 10 files per order)");
 else files.push({file:f,pages:"",copies:1,colour:"bw",sides:1})});
 renderFiles();if(bad.length)msg("sm","Skipped: "+bad.join(", "),1)};
